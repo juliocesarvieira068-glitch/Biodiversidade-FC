@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Seleção da Biodiversidade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4;
+            overscroll-behavior-y: contain; /* Previne o 'puxar para recarregar' no celular */
+        }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .field-bg {
+            background: linear-gradient(to right, #166534, #15803d, #16a34a, #15803d, #166534);
+            border: 3px solid white;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 1.5 / 1; 
+            width: 100%;
+        }
+
+        .field-line-center {
+            position: absolute;
+            left: 50%; top: 0; bottom: 0; width: 3px;
+            background: rgba(255, 255, 255, 0.6);
+            transform: translateX(-50%);
+        }
+        .field-circle-center {
+            position: absolute;
+            left: 50%; top: 50%; width: 20%; aspect-ratio: 1/1;
+            border: 3px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%; transform: translate(-50%, -50%);
+        }
+        .penalty-box-left {
+            position: absolute;
+            left: 0; top: 20%; bottom: 20%; width: 15%;
+            border: 3px solid rgba(255, 255, 255, 0.6); border-left: none;
+        }
+        .penalty-box-right {
+            position: absolute;
+            right: 0; top: 20%; bottom: 20%; width: 15%;
+            border: 3px solid rgba(255, 255, 255, 0.6); border-right: none;
+        }
+
+        .slot-target { transition: all 0.2s ease; }
+        .slot-target.active {
+            box-shadow: 0 0 15px 5px rgba(253, 224, 71, 0.8);
+            border-color: #fde047;
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+
+        /* ESSENCIAL PARA O DRAG AND DROP NO CELULAR FUNCIONAR SEM TRAVAR A TELA */
+        .draggable-card {
+            touch-action: pan-x; 
+            -webkit-user-select: none; user-select: none;
+            cursor: grab; transition: transform 0.1s;
+        }
+        .draggable-card:active { cursor: grabbing; }
+        .field-slot .draggable-card {
+            touch-action: none;
+        }
+        
+        #drag-clone { pointer-events: none; z-index: 9999; }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0px); }
+        }
+        .mascot-anim { animation: float 3s ease-in-out infinite; }
+
+        .confetti {
+            position: absolute; width: 10px; height: 10px; background-color: #f00;
+            animation: fall 3s linear forwards; z-index: 10000;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen w-screen overflow-hidden select-none bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] bg-green-50 relative">
+
+    <div id="intro-screen" class="absolute inset-0 bg-green-700 flex flex-col items-center justify-center z-[500] p-4 text-center transition-opacity duration-500">
+        <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full border-4 border-yellow-400 relative overflow-hidden">
+            <!-- Decoração de fundo -->
+            <div class="absolute -right-10 -top-10 text-9xl opacity-10">⚽</div>
+            
+            <div class="text-6xl mb-2 mascot-anim">🦔</div>
+            
+            <div class="bg-blue-100 p-2 rounded-xl mb-4 text-blue-800 font-bold border border-blue-300 text-sm">
+                👨‍🏫 O Professor Júlio apresenta:
+            </div>
+            
+            <h1 class="text-2xl md:text-3xl font-black text-green-700 leading-tight mb-2">Convocação Animal</h1>
+            <p class="text-green-600 font-bold mb-6 text-sm">Seleção da Biodiversidade</p>
+            
+            <div class="text-left mb-4">
+                <label for="student-name-input" class="text-slate-600 text-sm font-bold ml-1">Nome do(a) Técnico(a):</label>
+                <input type="text" id="student-name-input" placeholder="Digite seu nome..." 
+                       class="w-full border-2 border-slate-300 p-3 rounded-xl mt-1 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-200 text-center font-bold text-lg text-slate-700 shadow-inner">
+            </div>
+
+            <button onclick="startGame()" class="w-full bg-green-600 hover:bg-green-700 text-white font-black py-4 rounded-xl shadow-lg transition transform hover:scale-105 active:scale-95 text-lg flex items-center justify-center gap-2">
+                <span>Entrar em Campo</span> ⚽
+            </button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="hidden h-screen flex flex-col w-full max-w-5xl mx-auto bg-green-50 shadow-2xl relative">
+        
+        <!-- Cabeçalho -->
+        <header class="bg-yellow-400 p-2 md:p-3 shadow-md z-10 flex flex-col sm:flex-row items-center justify-between flex-shrink-0 border-b-4 border-green-700 gap-2">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <div class="text-3xl md:text-4xl mascot-anim bg-white rounded-full p-1 shadow-inner border-2 border-green-600">🦔</div>
+                <div class="flex flex-col">
+                    <h1 class="text-sm md:text-lg font-black text-green-900 uppercase leading-none tracking-tight">Biodiversidade FC</h1>
+                    <p id="header-coach-name" class="text-[10px] md:text-xs font-bold text-green-700 bg-white/50 px-2 py-0.5 rounded mt-0.5 w-max">Técnico:</p>
+                </div>
+            </div>
+            <button id="btn-finish" onclick="checkCompletion()" class="bg-green-600 hover:bg-green-700 text-white font-black py-2 px-6 rounded-full shadow-lg text-sm md:text-base transition transform hover:scale-105 active:scale-95 border-2 border-green-800 w-full sm:w-auto">
+                FINALIZAR TIME
+            </button>
+        </header>
+
+        <!-- Barra de Reservas (Animais) -->
+        <div class="bg-slate-800 p-2 shadow-inner flex-shrink-0 relative border-b-4 border-slate-900">
+            <div class="text-yellow-400 text-[10px] text-center font-bold mb-1 uppercase tracking-wider">
+                <span class="animate-pulse">↔️ Deslize e arraste para o campo ↓</span>
+            </div>
+            <!-- Container dos Animais -->
+            <div id="bench" class="flex gap-2 overflow-x-auto hide-scrollbar pb-2 pt-1 items-center px-2 snap-x">
+                <!-- Cards injetados via JS -->
+            </div>
+            <!-- Scroll Indicator Line -->
+            <div class="w-full h-1.5 bg-slate-700 rounded-full mt-1 overflow-hidden">
+                <div class="w-1/3 h-full bg-yellow-400 rounded-full animate-[bounce_2s_infinite]"></div>
+            </div>
+        </div>
+
+        <!-- Área do Campo -->
+        <main class="flex-grow relative flex items-center justify-center p-2 md:p-4 overflow-hidden" id="export-area">
+            
+            <!-- Desenho do Campo -->
+            <div class="w-full max-w-4xl relative flex items-center justify-center" style="max-height: 100%;">
+                <div class="field-bg rounded-lg">
+                    <div class="field-line-center"></div>
+                    <div class="field-circle-center"></div>
+                    <div class="penalty-box-left"></div>
+                    <div class="penalty-box-right"></div>
+                </div>
+
+                <!-- Camada invisível dos Jogadores (Slots) -->
+                <div id="slots-container" class="absolute inset-0 pointer-events-none *:pointer-events-auto">
+                    <!-- Posições injetadas via JS -->
+                </div>
+            </div>
+            
+            <!-- Área Oculta para impressão do relatório do aluno -->
+            <div id="print-report" class="hidden absolute top-full left-0 w-full bg-white p-4 border-t border-slate-200 mt-4">
+                <h3 class="font-bold text-green-800 text-lg border-b mb-2 pb-1">Relatório Tático e Justificativas</h3>
+                <div id="print-report-list" class="text-xs text-slate-700 space-y-2 grid grid-cols-2 gap-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Dica (Olheiro) -->
+    <div id="tip-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[600] hidden opacity-0 transition-opacity">
+        <div class="bg-white rounded-2xl p-5 max-w-[280px] w-[90%] shadow-2xl transform scale-95 transition-transform border-4 border-yellow-400 text-center relative">
+            <button onclick="closeTip()" class="absolute -top-3 -right-3 bg-red-500 text-white w-8 h-8 rounded-full font-bold shadow-lg border-2 border-white">X</button>
+            <div class="text-5xl mb-1" id="tip-icon">❓</div>
+            <h2 id="tip-name" class="text-2xl font-black text-green-700 mb-0">Nome</h2>
+            <div id="tip-group" class="inline-block bg-blue-100 text-blue-800 px-3 py-0.5 rounded-full text-xs font-bold mb-3">Grupo</div>
+            <ul class="text-left text-slate-700 text-xs space-y-1.5 mb-3 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <li class="flex gap-2 leading-tight"><span>✅</span> <span id="tip-1" class="font-semibold">Caract. 1</span></li>
+                <li class="flex gap-2 leading-tight"><span>✅</span> <span id="tip-2" class="font-semibold">Caract. 2</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Modal de Justificativa (Obrigatório ao Escalar) -->
+    <div id="justify-modal" class="fixed inset-0 bg-slate-900/90 flex items-center justify-center z-[700] hidden">
+        <div class="bg-white rounded-2xl p-5 max-w-[320px] w-[90%] shadow-2xl text-center border-4 border-green-500">
+            <div class="flex justify-center items-center gap-3 mb-3">
+                <div id="justify-icon" class="text-4xl">🐯</div>
+                <div class="text-left">
+                    <div class="text-xs font-bold text-slate-500 uppercase">Escalando para:</div>
+                    <div id="justify-pos" class="text-lg font-black text-green-700">Posição</div>
+                </div>
+            </div>
+            
+            <p class="text-sm font-semibold text-slate-700 mb-3">Como técnico, justifique: Por que o(a) <span id="justify-name" class="text-blue-600 font-bold">Animal</span> é uma boa escolha para essa posição no campo?</p>
+            
+            <textarea id="justify-input" rows="3" placeholder="Ex: Escolhi porque ele tem reflexos rápidos e defende bem..." 
+                      class="w-full border-2 border-slate-300 rounded-lg p-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 mb-4 font-medium resize-none shadow-inner"></textarea>
+            
+            <div class="flex gap-2">
+                <button onclick="cancelMove()" class="flex-1 bg-red-100 hover:bg-red-200 text-red-700 font-bold py-2 rounded-lg text-sm transition">
+                    Cancelar
+                </button>
+                <button onclick="confirmMove()" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2 rounded-lg text-sm shadow transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Resultado Final -->
+    <div id="result-modal" class="fixed inset-0 bg-green-900/95 flex items-center justify-center z-[800] hidden p-4">
+        <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl text-center max-h-[90vh] flex flex-col relative border-4 border-yellow-400">
+            <!-- Header fixo do Modal -->
+            <div class="flex-shrink-0 pb-2 border-b-2 border-slate-100 mb-2">
+                <h2 class="text-2xl md:text-3xl font-black text-green-700 uppercase">🏆 Convocação Fechada!</h2>
+                <p class="text-slate-600 text-xs font-bold mt-1">Parabéns, Técnico(a) <span id="final-coach-name" class="text-blue-600"></span>!</p>
+            </div>
+            
+            <!-- Conteúdo Rolável (Estatísticas e Relatório) -->
+            <div class="overflow-y-auto hide-scrollbar flex-grow text-left text-sm space-y-4 pr-1">
+                <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+                    <h3 class="font-bold text-yellow-800 border-b border-yellow-300 pb-1 mb-2 text-xs uppercase">📊 Estatísticas Biológicas</h3>
+                    <div class="flex justify-between font-semibold text-slate-700"><span>Vertebrados:</span> <span id="stat-vert" class="text-green-700">0</span></div>
+                    <div class="flex justify-between font-semibold text-slate-700"><span>Invertebrados:</span> <span id="stat-inv" class="text-green-700">0</span></div>
+                    <div class="flex justify-between font-semibold text-slate-700 mt-1 pt-1 border-t border-yellow-200"><span>Grupos Animais Diferentes:</span> <span id="stat-groups" class="text-blue-700">0</span></div>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <h3 class="font-bold text-slate-700 border-b border-slate-300 pb-1 mb-2 text-xs uppercase">📝 Suas Justificativas (Resumo)</h3>
+                    <ul id="final-reasons-list" class="space-y-2 text-[10px] sm:text-xs">
+                        <!-- Injetado via JS -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Botões fixos na base -->
+            <div class="flex-shrink-0 pt-3 mt-2">
+                <button onclick="downloadTeam()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-3 px-4 rounded-xl mb-2 shadow-lg flex justify-center items-center gap-2 text-sm">
+                    📸 Baixar Certificado (Imagem)
+                </button>
+                <button onclick="location.reload()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-xl text-sm">
+                    Jogar Novamente
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const animalsData = [
+            { id: 'esponja', name: 'Esponja', group: 'Porífero', type: 'invertebrado', tip1: 'Animal sem órgãos', tip2: 'Filtra água', icon: '🧽' },
+            { id: 'aguaviva', name: 'Água-viva', group: 'Cnidário', type: 'invertebrado', tip1: 'Corpo gelatinoso', tip2: 'Tentáculos que queimam', icon: '🪼' },
+            { id: 'planaria', name: 'Planária', group: 'Platelminto', type: 'invertebrado', tip1: 'Verme achatado', tip2: 'Poder de regeneração', icon: '🦠' },
+            { id: 'lombriga', name: 'Lombriga', group: 'Nematelminto', type: 'invertebrado', tip1: 'Verme liso', tip2: 'Parasita', icon: '🪱' },
+            { id: 'minhoca', name: 'Minhoca', group: 'Anelídeo', type: 'invertebrado', tip1: 'Corpo em anéis', tip2: 'Aera o solo', icon: '🐛' },
+            { id: 'caracol', name: 'Caracol', group: 'Molusco', type: 'invertebrado', tip1: 'Protegido por concha', tip2: 'Deixa rastro de muco', icon: '🐌' },
+            { id: 'polvo', name: 'Polvo', group: 'Molusco', type: 'invertebrado', tip1: 'Muito inteligente', tip2: 'Tentáculos fortes', icon: '🐙' },
+            { id: 'estrela', name: 'Estrela', group: 'Equinodermo', type: 'invertebrado', tip1: 'Esqueleto de calcário', tip2: 'Sistema de tubos', icon: '⭐' },
+            { id: 'aranha', name: 'Aranha', group: 'Artrópode', type: 'invertebrado', tip1: 'Possui 8 patas', tip2: 'Tece teias armadilhas', icon: '🕷️' },
+            { id: 'formiga', name: 'Formiga', group: 'Artrópode', type: 'invertebrado', tip1: 'Trabalha em equipe', tip2: 'Carrega muito peso', icon: '🐜' },
+            { id: 'caranguejo', name: 'Caranguejo', group: 'Artrópode', type: 'invertebrado', tip1: 'Carapaça dura', tip2: 'Garras para defesa', icon: '🦀' },
+            { id: 'borboleta', name: 'Borboleta', group: 'Artrópode', type: 'invertebrado', tip1: 'Metamorfose', tip2: 'Asas ágeis', icon: '🦋' },
+            { id: 'tubarao', name: 'Tubarão', group: 'Peixe', type: 'vertebrado', tip1: 'Esqueleto cartilagem', tip2: 'Predador feroz', icon: '🦈' },
+            { id: 'tilapia', name: 'Tilápia', group: 'Peixe', type: 'vertebrado', tip1: 'Esqueleto ósseo', tip2: 'Respira por brânquias', icon: '🐟' },
+            { id: 'sapo', name: 'Sapo', group: 'Anfíbio', type: 'vertebrado', tip1: 'Pele úmida', tip2: 'Pula alto', icon: '🐸' },
+            { id: 'salamandra', name: 'Salamandra', group: 'Anfíbio', type: 'vertebrado', tip1: 'É anfíbio', tip2: 'Locais úmidos', icon: '🦎' },
+            { id: 'jacare', name: 'Jacaré', group: 'Reptil', type: 'vertebrado', tip1: 'Pele escamosa', tip2: 'Forte mordida', icon: '🐊' },
+            { id: 'cobra', name: 'Cobra', group: 'Reptil', type: 'vertebrado', tip1: 'Não possui patas', tip2: 'Bote muito rápido', icon: '🐍' },
+            { id: 'tartaruga', name: 'Tartaruga', group: 'Reptil', type: 'vertebrado', tip1: 'Carapaça protetora', tip2: 'Movimentos lentos', icon: '🐢' },
+            { id: 'aguia', name: 'Águia', group: 'Ave', type: 'vertebrado', tip1: 'Visão espetacular', tip2: 'Ataque veloz', icon: '🦅' }
+        ];
+
+        // 4-3-3 Horizontal
+        const positionsData = [
+            { id: 'pos-gol', title: 'Goleiro', left: '10%', top: '50%' },
+            { id: 'pos-late', title: 'Lat. Esq', left: '25%', top: '15%' },
+            { id: 'pos-zag1', title: 'Zagueiro', left: '22%', top: '35%' },
+            { id: 'pos-zag2', title: 'Zagueiro', left: '22%', top: '65%' },
+            { id: 'pos-latd', title: 'Lat. Dir', left: '25%', top: '85%' },
+            { id: 'pos-vol', title: 'Volante', left: '45%', top: '50%' },
+            { id: 'pos-mei1', title: 'Meia Esq', left: '55%', top: '25%' },
+            { id: 'pos-mei2', title: 'Meia Dir', left: '55%', top: '75%' },
+            { id: 'pos-atae', title: 'Ponta Esq', left: '80%', top: '20%' },
+            { id: 'pos-cen',  title: 'Centroavante', left: '85%', top: '50%' },
+            { id: 'pos-atad', title: 'Ponta Dir', left: '80%', top: '80%' }
+        ];
+
+        const state = {
+            studentName: '',
+            bench: animalsData.map(a => a.id),
+            team: {} // mapeia posId -> { animal: Object, reason: String }
+        };
+
+        // Variável para segurar a jogada enquanto o modal de justificativa está aberto
+        let pendingMove = null;
+
+        function startGame() {
+            const nameInput = document.getElementById('student-name-input').value.trim();
+            if(!nameInput) {
+                alert("Por favor, digite seu nome de técnico para começar!");
+                return;
+            }
+            
+            // Salva nome e atualiza interface
+            state.studentName = nameInput;
+            document.getElementById('header-coach-name').textContent = `Técnico(a): ${nameInput}`;
+            
+            // Transição de tela
+            const intro = document.getElementById('intro-screen');
+            intro.classList.add('opacity-0');
+            setTimeout(() => {
+                intro.classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+                initGameUI();
+            }, 500); // tempo do fade
+        }
+
+        function initGameUI() {
+            renderFieldSlots();
+            renderBench();
+        }
+
+        function createAnimalCard(animal, source) {
+            const card = document.createElement('div');
+            card.className = `draggable-card flex flex-col items-center justify-center bg-white rounded-lg shadow border border-slate-200 p-0.5 
+                              w-[4.5rem] flex-shrink-0 relative snap-center`; 
+            card.dataset.id = animal.id;
+            card.dataset.source = source;
+            
+            card.innerHTML = `
+                <div class="text-3xl mb-0.5 mt-0.5 drop-shadow-sm">${animal.icon}</div>
+                <div class="text-[9px] font-bold text-center leading-tight overflow-hidden truncate w-full px-0.5">${animal.name}</div>
+                <div class="text-[7px] text-slate-500 font-bold bg-slate-100 rounded px-1 w-full text-center truncate pb-0.5">${animal.group}</div>
+            `;
+            return card;
+        }
+
+        function renderBench() {
+            const benchDiv = document.getElementById('bench');
+            benchDiv.innerHTML = '';
+            state.bench.forEach(animalId => {
+                const animal = animalsData.find(a => a.id === animalId);
+                benchDiv.appendChild(createAnimalCard(animal, 'bench'));
+            });
+            attachDragEvents();
+        }
+
+        function renderFieldSlots() {
+            const container = document.getElementById('slots-container');
+            container.innerHTML = '';
+
+            positionsData.forEach(pos => {
+                const slot = document.createElement('div');
+                slot.className = 'field-slot absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center';
+                slot.style.left = pos.left;
+                slot.style.top = pos.top;
+                slot.dataset.posId = pos.id;
+
+                const playerData = state.team[pos.id]; // Agora é um objeto { animal, reason }
+
+                const circle = document.createElement('div');
+                circle.className = `slot-target border-2 rounded-full flex items-center justify-center shadow-md
+                                    w-10 h-10 sm:w-12 sm:h-12 md:w-16 md:h-16`;
+                
+                if (playerData && playerData.animal) {
+                    circle.classList.add('border-green-400', 'bg-white');
+                    const card = createAnimalCard(playerData.animal, pos.id);
+                    card.className = 'draggable-card flex flex-col items-center justify-center w-full h-full rounded-full bg-white';
+                    card.innerHTML = `<div class="text-2xl sm:text-3xl">${playerData.animal.icon}</div>`;
+                    circle.appendChild(card);
+                } else {
+                    circle.classList.add('bg-white/80', 'border-white/50', 'border-dashed');
+                    circle.innerHTML = `<span class="text-green-900/80 text-[8px] sm:text-[9px] md:text-xs font-black uppercase text-center leading-none px-1">${pos.title}</span>`;
+                }
+
+                const label = document.createElement('div');
+                label.className = 'mt-0.5 text-[8px] sm:text-[9px] font-black text-white bg-black/60 px-1.5 py-0.5 rounded shadow-sm whitespace-nowrap';
+                label.textContent = playerData ? playerData.animal.name : '';
+                label.style.display = playerData ? 'block' : 'none';
+
+                slot.appendChild(circle);
+                slot.appendChild(label);
+                container.appendChild(slot);
+            });
+            attachDragEvents();
+        }
+
+        function showTip(animalId) {
+            const animal = animalsData.find(a => a.id === animalId);
+            if(!animal) return;
+
+            document.getElementById('tip-icon').textContent = animal.icon;
+            document.getElementById('tip-name').textContent = animal.name;
+            document.getElementById('tip-group').textContent = animal.group;
+            document.getElementById('tip-1').textContent = animal.tip1;
+            document.getElementById('tip-2').textContent = animal.tip2;
+
+            const modal = document.getElementById('tip-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.firstElementChild.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeTip() {
+            const modal = document.getElementById('tip-modal');
+            modal.classList.add('opacity-0');
+            modal.firstElementChild.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+        }
+
+        let draggedEl = null, cloneEl = null;
+        let initialX, initialY, touchStartTime = 0;
+        let isDragging = false; 
+
+        function attachDragEvents() {
+            const cards = document.querySelectorAll('.draggable-card');
+            cards.forEach(card => {
+                card.removeEventListener('touchstart', handleStart);
+                card.removeEventListener('mousedown', handleStart);
+                card.addEventListener('touchstart', handleStart, { passive: false });
+                card.addEventListener('mousedown', handleStart);
+            });
+        }
+
+        function handleStart(e) {
+            if (e.type === 'mousedown' && e.button !== 0) return; 
+            touchStartTime = Date.now();
+            draggedEl = e.currentTarget;
+            isDragging = false; 
+            
+            initialX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            initialY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+
+            document.addEventListener('touchmove', handleMove, { passive: false });
+            document.addEventListener('mousemove', handleMove, { passive: false });
+            document.addEventListener('touchend', handleEnd);
+            document.addEventListener('mouseup', handleEnd);
+            document.addEventListener('touchcancel', abortDrag);
+        }
+
+        function abortDrag() {
+            if (draggedEl) draggedEl.style.opacity = '1';
+            if (cloneEl) cloneEl.remove();
+            cloneEl = null; draggedEl = null; isDragging = false;
+            document.querySelectorAll('.slot-target').forEach(t => t.classList.remove('active'));
+            
+            document.removeEventListener('touchmove', handleMove);
+            document.removeEventListener('mousemove', handleMove);
+            document.removeEventListener('touchend', handleEnd);
+            document.removeEventListener('mouseup', handleEnd);
+            document.removeEventListener('touchcancel', abortDrag);
+        }
+
+        function handleMove(e) {
+            if (!draggedEl) return;
+            const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+
+            const distX = Math.abs(clientX - initialX);
+            const distY = Math.abs(clientY - initialY);
+
+            if (!isDragging) {
+                if (distY > distX && distY > 10) { isDragging = true; } // Puxou pra baixo/cima
+                else if (distX > distY && distX > 10) {
+                    if (draggedEl.dataset.source === 'bench') { abortDrag(); return; } // Rolar barra
+                }
+            }
+
+            if (isDragging) {
+                if (e.cancelable) e.preventDefault(); 
+                if (!cloneEl) {
+                    cloneEl = draggedEl.cloneNode(true);
+                    cloneEl.id = 'drag-clone';
+                    cloneEl.classList.remove('draggable-card');
+                    cloneEl.className = 'fixed shadow-2xl scale-[1.2] z-[9999] opacity-90 transition-none pointer-events-none';
+                    document.body.appendChild(cloneEl);
+                    draggedEl.style.opacity = '0.3';
+                    document.querySelectorAll('.slot-target').forEach(t => t.classList.add('active'));
+                }
+                if (cloneEl) {
+                    const rect = draggedEl.getBoundingClientRect();
+                    cloneEl.style.width = `${rect.width}px`; cloneEl.style.height = `${rect.height}px`;
+                    cloneEl.style.left = `${clientX - rect.width / 2}px`;
+                    cloneEl.style.top = `${clientY - rect.height / 2}px`;
+                }
+            }
+        }
+
+        function handleEnd(e) {
+            const timeElapsed = Date.now() - touchStartTime;
+            document.removeEventListener('touchmove', handleMove);
+            document.removeEventListener('mousemove', handleMove);
+            document.removeEventListener('touchend', handleEnd);
+            document.removeEventListener('mouseup', handleEnd);
+            
+            // É um toque simples? Mostra a dica
+            if (!isDragging && timeElapsed < 250) {
+                if(draggedEl && draggedEl.dataset.source === 'bench') { showTip(draggedEl.dataset.id); }
+                abortDrag(); return;
+            }
+
+            if (cloneEl && isDragging) {
+                const clientX = e.type.includes('touch') ? e.changedTouches[0].clientX : e.clientX;
+                const clientY = e.type.includes('touch') ? e.changedTouches[0].clientY : e.clientY;
+
+                cloneEl.style.display = 'none';
+                const target = document.elementFromPoint(clientX, clientY);
+                const slot = target ? target.closest('.field-slot') : null;
+
+                const animalId = draggedEl.dataset.id;
+                const sourceId = draggedEl.dataset.source;
+
+                if (slot) {
+                    const posId = slot.dataset.posId;
+                    
+                    // PREPARA A JOGADA E ABRE O MODAL
+                    pendingMove = { animalId, sourceId, posId };
+                    openJustifyModal(animalId, posId);
+                    
+                } else if (target && target.closest('#bench')) {
+                    // Removendo do campo de volta pro banco (não precisa justificar)
+                    if (sourceId !== 'bench') {
+                        delete state.team[sourceId];
+                        if (!state.bench.includes(animalId)) state.bench.push(animalId);
+                        renderBench(); renderFieldSlots();
+                    }
+                }
+                
+                cloneEl.remove(); cloneEl = null;
+                document.querySelectorAll('.slot-target').forEach(t => t.classList.remove('active'));
+            }
+
+            if (draggedEl) { draggedEl.style.opacity = '1'; draggedEl = null; }
+            isDragging = false;
+        }
+
+        function openJustifyModal(animalId, posId) {
+            const animal = animalsData.find(a => a.id === animalId);
+            const position = positionsData.find(p => p.id === posId);
+
+            document.getElementById('justify-icon').textContent = animal.icon;
+            document.getElementById('justify-name').textContent = animal.name;
+            document.getElementById('justify-pos').textContent = position.title;
+            
+            // Limpa o input
+            document.getElementById('justify-input').value = '';
+            
+            document.getElementById('justify-modal').classList.remove('hidden');
+        }
+
+        function cancelMove() {
+            pendingMove = null;
+            document.getElementById('justify-modal').classList.add('hidden');
+            // Como abortamos, renderizamos de novo para garantir que nada mudou
+            renderBench();
+            renderFieldSlots();
+        }
+
+        function confirmMove() {
+            const reason = document.getElementById('justify-input').value.trim();
+            if(!reason) {
+                alert("Professor Júlio avisa: O Técnico precisa dar uma justificativa para escalar este animal!");
+                return;
+            }
+
+            // Executa a jogada com a justificativa
+            const { animalId, sourceId, posId } = pendingMove;
+            const animal = animalsData.find(a => a.id === animalId);
+            const existingPlayerData = state.team[posId]; // Tem alguem na vaga?
+
+            if (sourceId === 'bench') {
+                // Vem do banco pro campo
+                state.team[posId] = { animal, reason };
+                state.bench = state.bench.filter(id => id !== animalId);
+                // Manda quem estava lá de volta pro banco
+                if (existingPlayerData) state.bench.push(existingPlayerData.animal.id);
+                
+            } else if (sourceId !== posId) {
+                // Trocando de posição no campo
+                state.team[posId] = { animal, reason }; // Ganha nova justificativa
+                
+                if (existingPlayerData) {
+                    // O animal substituído volta pro banco (é o mais seguro pra manter as justificativas certas)
+                    state.bench.push(existingPlayerData.animal.id);
+                    delete state.team[sourceId];
+                } else {
+                    delete state.team[sourceId]; // esvazia de onde saiu
+                }
+            }
+
+            document.getElementById('justify-modal').classList.add('hidden');
+            pendingMove = null;
+            renderBench();
+            renderFieldSlots();
+        }
+
+        function checkCompletion() {
+            const currentPlayersCount = Object.keys(state.team).length;
+            const totalPositions = positionsData.length; // 11
+
+            if (currentPlayersCount < totalPositions) {
+                alert(`Professor Júlio avisa: O time está incompleto! Você escalou ${currentPlayersCount} de ${totalPositions} animais.`);
+                return;
+            }
+
+            let vertebrados = 0, invertebrados = 0;
+            const grupos = new Set();
+            const reasonsList = document.getElementById('final-reasons-list');
+            const printReasonsList = document.getElementById('print-report-list');
+            
+            reasonsList.innerHTML = '';
+            printReasonsList.innerHTML = '';
+
+            positionsData.forEach(pos => {
+                const playerData = state.team[pos.id];
+                if (playerData.animal.type === 'vertebrado') vertebrados++;
+                if (playerData.animal.type === 'invertebrado') invertebrados++;
+                grupos.add(playerData.animal.group);
+
+                // Monta a lista visual de justificativas
+                const li = document.createElement('li');
+                li.innerHTML = `<span class="font-bold text-slate-800">${pos.title} (${playerData.animal.name}):</span> <span class="text-slate-600 italic">"${playerData.reason}"</span>`;
+                reasonsList.appendChild(li);
+
+                // Monta a lista oculta para a foto (exportação)
+                const divPrint = document.createElement('div');
+                divPrint.innerHTML = `<span class="font-bold text-slate-800">${pos.title} - ${playerData.animal.name}:</span> <span class="text-slate-600 italic">"${playerData.reason}"</span>`;
+                printReasonsList.appendChild(divPrint);
+            });
+
+            document.getElementById('stat-vert').textContent = vertebrados;
+            document.getElementById('stat-inv').textContent = invertebrados;
+            document.getElementById('stat-groups').textContent = grupos.size;
+            document.getElementById('final-coach-name').textContent = state.studentName;
+
+            createConfetti();
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function createConfetti() {
+            for (let i = 0; i < 40; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = ['#ffeb3b', '#4caf50', '#2196f3', '#ff5722'][Math.floor(Math.random() * 4)];
+                conf.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                conf.style.animationDelay = Math.random() * 1.5 + 's';
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 5000);
+            }
+        }
+
+        function downloadTeam() {
+            const resultModal = document.getElementById('result-modal');
+            const exportArea = document.getElementById('export-area');
+            const printReport = document.getElementById('print-report');
+            
+            // Oculta e ajusta elementos para bater a foto
+            resultModal.classList.add('hidden');
+            document.querySelector('header').style.display = 'none';
+            document.querySelector('.bg-slate-800').style.display = 'none'; // Some com o banco
+            document.body.classList.remove("bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]");
+            document.body.style.backgroundColor = 'white'; // Fundo branco para leitura do texto
+            
+            // Exibe a área do relatório (justificativas) embaixo do campo para entrar na foto
+            printReport.classList.remove('hidden');
+            printReport.classList.remove('absolute');
+            printReport.classList.add('relative');
+            exportArea.classList.remove('h-full');
+            exportArea.classList.add('flex-col', 'items-stretch', 'justify-start');
+
+            // Timeout rápido para a tela "piscar" e o CSS atualizar
+            setTimeout(() => {
+                html2canvas(exportArea, {
+                    backgroundColor: '#ffffff',
+                    scale: 2
+                }).then(canvas => {
+                    // Restaura toda a interface ao normal
+                    document.querySelector('header').style.display = 'flex';
+                    document.querySelector('.bg-slate-800').style.display = 'block';
+                    document.body.classList.add("bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]");
+                    document.body.style.backgroundColor = '';
+                    
+                    printReport.classList.add('hidden', 'absolute');
+                    printReport.classList.remove('relative');
+                    exportArea.classList.add('h-full');
+                    exportArea.classList.remove('flex-col', 'items-stretch', 'justify-start');
+                    
+                    resultModal.classList.remove('hidden');
+
+                    // Baixa a imagem
+                    const link = document.createElement('a');
+                    link.download = `Selecao_${state.studentName.replace(/\s+/g, '_')}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                }).catch(err => {
+                    alert("Erro ao gerar imagem. Tente tirar um Print da tela!");
+                    location.reload();
+                });
+            }, 300);
+        }
+    </script>
+</body>
+</html>
